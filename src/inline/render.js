@@ -31,7 +31,7 @@ export function createInlineGenerateButton(prompt, originalTag, messageId, optio
         type: 'button',
         class: 'st_gpt_inline_gen',
         title: prompt,
-        dataset: { prompt, originalTag, messageId: messageIdAttr(messageId) },
+        dataset: { prompt, originalTag, messageId: messageIdAttr(messageId), stAiRendered: '1' },
     });
     return setInlineGenerateState(button, pending ? { pending: true, label: task?.label, startedAt: task?.startedAt } : {});
 }
@@ -122,7 +122,7 @@ export function renderInlineImageContent(wrapper, { id = '', prompt = '', imageU
 export function createInlineImageWrapper(info = {}) {
     const wrapper = el('span', {
         class: 'st_gpt_inline_img_wrap',
-        dataset: { messageId: '', marker: info.id ? `id:${info.id}` : 'src' },
+        dataset: { messageId: '', marker: info.id ? `id:${info.id}` : 'src', stAiRendered: '1' },
     }, [el('span', { class: 'st_gpt_inline_loading', text: '图片加载中...' })]);
 
     // 标记里直接带地址（旧格式）时先画出来，再看媒体库有没有更完整的记录

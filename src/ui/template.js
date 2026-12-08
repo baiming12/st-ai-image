@@ -139,8 +139,8 @@ export const PANEL_HTML = `
                     </label>
                 </div>
                 <div class="st_ai_field" data-show-for="sdwebui">
-                    <label for="st_gpt_image_sd_auth">WebUI 账号密码（启动参数有 --api-auth 时填 用户名:密码）</label>
-                    <input type="password" id="st_gpt_image_sd_auth" class="st_ai_input" autocomplete="off" placeholder="没开认证就留空">
+                    <label for="st_gpt_image_sd_auth">WebUI 认证（含 : 填 用户名:密码 走 Basic；不含 : 填令牌走 Bearer）</label>
+                    <input type="password" id="st_gpt_image_sd_auth" class="st_ai_input" autocomplete="off" placeholder="用户名:密码 或 Bearer 令牌，没开认证就留空">
                 </div>
                 <div class="st_ai_field" data-show-for="comfyui">
                     <label for="st_gpt_image_comfy_workflow">ComfyUI 工作流（在 ComfyUI 里「导出 (API)」得到的 JSON）</label>

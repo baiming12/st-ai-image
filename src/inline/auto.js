@@ -10,6 +10,7 @@ import { log } from '../core/notify.js';
 import { getImageRequestPrompt } from '../core/text.js';
 import { getSettings } from '../settings.js';
 import { getChat, getChatIdentity, getMessage, getMessageText, onStEvents } from '../st/context.js';
+import { isInsideReasoningBlock } from './scanner.js';
 
 const COT_NAMES = String.raw`think[\w-]*|thinking|thought|cot|reasoning|analysis|scratchpad|思考|思维链`;
 const COT_BLOCK = new RegExp(String.raw`<\s*(${COT_NAMES})\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>`, 'gi');
@@ -48,7 +49,7 @@ export function bodyPrompts(text) {
 }
 
 function inCot(el) {
-    return !!el.closest('details, .mes_reasoning, .mes_reasoning_details, [class*="think"], [class*="cot"], [class*="reasoning"]');
+    return isInsideReasoningBlock(el);
 }
 
 async function autoRun(messageId) {

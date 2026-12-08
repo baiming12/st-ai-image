@@ -217,6 +217,19 @@ export function buildSelfHostedPlan(kind, config, prompt, { random } = {}) {
 }
 
 /**
+ * 构造 SD WebUI 认证请求头：
+ * - 包含 `:` 时按传统 `用户名:密码` 发送 Basic 认证；
+ * - 不包含 `:` 时发送 `Bearer <令牌>`（兼容 Nightmare Mobile 等本地 API）。
+ */
+export function buildSdAuthHeader(auth) {
+    const value = String(auth || '').trim();
+    if (!value) return null;
+    if (value.includes(':')) return `Basic ${btoa(unescape(encodeURIComponent(value)))}`;
+    const token = value.replace(/^Bearer\s+/i, '').trim();
+    return token ? `Bearer ${token}` : null;
+}
+
+/**
  * 执行一次自建服务生成。返回与 generateMedia 相同的形状：图片 { url: dataURL }，视频 { blob }。
  * @param {{ viaTavern: boolean, tavernHeaders: () => Promise<object> | object, fetch?: typeof fetch, signal?: AbortSignal, onProgress?: (text: string) => void, timeout?: number }} io
  */
@@ -228,9 +241,10 @@ export async function runSelfHosted(plan, io) {
 
     if (plan.provider === 'sdwebui') {
         onProgress?.(viaTavern ? '生成中（经酒馆转发）' : '生成中');
+        const authHeader = buildSdAuthHeader(plan.auth);
         const data = viaTavern
             ? await readJson(await request('/api/sd/generate', { method: 'POST', headers: await tavernHeaders(), body: JSON.stringify({ ...plan.body, url: plan.root, auth: plan.auth }), signal, cache: 'no-store' }), 'SD WebUI（经酒馆）')
-            : await readJson(await request(`${plan.root}/sdapi/v1/txt2img`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(plan.auth ? { Authorization: `Basic ${btoa(unescape(encodeURIComponent(plan.auth)))}` } : {}) }, body: JSON.stringify(plan.body), signal, cache: 'no-store' }), 'SD WebUI');
+            : await readJson(await request(`${plan.root}/sdapi/v1/txt2img`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(authHeader ? { Authorization: authHeader } : {}) }, body: JSON.stringify(plan.body), signal, cache: 'no-store' }), 'SD WebUI');
         const image = Array.isArray(data?.images) ? data.images[0] : null;
         if (!image) throw new Error('SD WebUI 没有返回图片');
         return { url: String(image).startsWith('data:') ? image : `data:image/png;base64,${image}` };

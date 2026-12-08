@@ -20,7 +20,7 @@ export const LIMITS = {
     imageGenTimeoutMs: 120_000, // 生图请求默认超时（Imagen 等较慢）
     scanIntervalMs: 3_000,      // 内联轮询扫描间隔
     scanDurationMs: 30_000,     // 内联轮询持续时长
-    scanDebounceMs: 150,        // 扫描防抖
+    scanDebounceMs: 300,        // 扫描防抖
     maxPromptLength: 1_200,     // 楼层提示词截断长度
     apiErrorSummary: 340,       // 错误摘要长度
     taskMaxAgeMs: 300_000,      // 内联任务过期时间

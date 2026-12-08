@@ -214,9 +214,22 @@ export function imageKeyMissing(s) {
 export async function fetchModelList() {
     const s = resolveImageProvider(await getSettings());
     if (s.imageProvider === 'comfyui' || s.imageProvider === 'sdwebui') {
-        const { serviceRoot } = await import('../media/selfhosted.js');
-        const { getRequestHeadersWithCsrf } = await import('../st/context.js');
+        const { buildSdAuthHeader, serviceRoot } = await import('../media/selfhosted.js');
         const url = serviceRoot(s.apiBase, s.imageProvider);
+        if (s.imageProvider === 'sdwebui' && s.selfHostedViaSt === false) {
+            const authHeader = buildSdAuthHeader(s.sdAuth);
+            const resp = await apiFetch(`${url}/sdapi/v1/sd-models`, {
+                headers: authHeader ? { Authorization: authHeader } : {},
+            });
+            if (!resp.ok) throw new Error(`读取 SD WebUI 模型列表失败 HTTP ${resp.status}：${(await resp.text().catch(() => '')).slice(0, 200)}`);
+            const list = await resp.json();
+            return (Array.isArray(list) ? list : [])
+                .map((m) => (typeof m === 'string'
+                    ? { id: m, name: m }
+                    : { id: m.title || m.model_name || m.value || m.id || m.name, name: m.model_name || m.title || m.text || m.name || m.id }))
+                .filter((m) => m.id);
+        }
+        const { getRequestHeadersWithCsrf } = await import('../st/context.js');
         const path = s.imageProvider === 'comfyui' ? '/api/sd/comfy/models' : '/api/sd/models';
         const resp = await fetch(path, { method: 'POST', headers: await getRequestHeadersWithCsrf(), body: JSON.stringify({ url, auth: s.sdAuth || '' }), cache: 'no-store' });
         if (!resp.ok) throw new Error(`经酒馆读取模型列表失败 HTTP ${resp.status}：${(await resp.text().catch(() => '')).slice(0, 200)}`);

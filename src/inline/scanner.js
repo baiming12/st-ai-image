@@ -21,12 +21,101 @@ import { createInlineGenerateButton, createInlineImageWrapper } from './render.j
 
 const RENDERABLE_SOURCE = `${IMAGE_REQUEST_SOURCE}|\\[st-ai-image\\b[^\\]]*\\]|${MEDIA_TAG_SOURCE}`;
 const MEDIA_SECTION = { audio: 'speech', video: 'video' };
+const RECHECK_DELAY_MS = 1000;
+const BURST_DELAYS_MS = [0, 300, 800, 2000, 5000];
+
+const ELEMENT_NODE = 1;
+const TEXT_NODE = 3;
+const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'NOSCRIPT', 'TEXTAREA', 'TEMPLATE']);
+const REASONING_TAGS = new Set(['THINK', 'THINKING', 'THOUGHT', 'COT', 'REASONING', 'SCRATCHPAD']);
+const REASONING_CLASS_RE = /(?:^|[\s_-])(?:mes_reasoning(?:_details)?|reasoning(?:_[\w-]+)?|think(?:ing)?|thought|cot)(?:$|[\s_-])/i;
+const REASONING_DATA_RE = /^(?:think|thinking|thought|reasoning|cot)$/i;
+const REASONING_SUMMARY_RE = /^\s*(?:thinking|thought(?:\s+for\b.*)?|thoughts|reasoning|chain\s*of\s*thought|cot|思考(?:过程|中)?|思维链|深度思考|推理(?:过程)?)(?:\s*[:：.…·\-—(（\d].*)?$/i;
+const RENDERED_SELECTOR = '.st_ai_media, .st_gpt_inline_img_wrap, .st_gpt_inline_gen, [data-st-ai-rendered="1"]';
+const OWN_UI_SELECTOR = `#st_gpt_image_panel, .st_ai_panel, #st_gpt_image_preview, #st_gpt_prompt_modal, .st_ai_modal, ${RENDERED_SELECTOR}`;
 
 let observer = null;
+let observedTarget = null;
 let scanTimer = null;
+let recheckTimer = null;
 let intervalId = null;
 let intervalStopAt = 0;
 let eventsBound = false;
+const burstTimers = new Set();
+
+/**
+ * 判断元素是否为真正的思维链 / 推理折叠块。
+ * 普通的 <details>（例如状态栏、变量面板、折叠剧情块）不会被误判跳过。
+ */
+export function isReasoningElement(el) {
+    if (!el || el.nodeType !== ELEMENT_NODE) return false;
+    const tag = String(el.tagName || '').toUpperCase();
+    if (REASONING_TAGS.has(tag)) return true;
+    if (el.classList?.contains('mes_reasoning')
+        || el.classList?.contains('mes_reasoning_details')
+        || el.classList?.contains('reasoning_content')) {
+        return true;
+    }
+    if (el.hasAttribute?.('data-reasoning') || el.hasAttribute?.('data-cot')) return true;
+    const dataRole = String(el.getAttribute?.('data-type') || el.getAttribute?.('data-role') || '').trim();
+    if (dataRole && REASONING_DATA_RE.test(dataRole)) return true;
+    const className = typeof el.className === 'string' ? el.className : '';
+    if (className && REASONING_CLASS_RE.test(className)) return true;
+    if (tag === 'DETAILS') {
+        const summary = [...(el.children || [])].find((child) => String(child.tagName || '').toUpperCase() === 'SUMMARY');
+        if (summary) {
+            const label = String(summary.textContent || '')
+                .replace(/^[\s\p{Emoji_Presentation}\p{Extended_Pictographic}▶▸►▼▾•·\-—\[\]【】()（）]+/u, '')
+                .trim();
+            if (label && REASONING_SUMMARY_RE.test(label)) return true;
+        }
+    }
+    return false;
+}
+
+/** 判断节点是否位于真正的思维链块内部。 */
+export function isInsideReasoningBlock(node) {
+    let cur = node?.nodeType === ELEMENT_NODE ? node : node?.parentElement;
+    while (cur) {
+        if (isReasoningElement(cur)) return true;
+        cur = cur.parentElement;
+    }
+    return false;
+}
+
+/** TreeWalker 节点过滤：跳过脚本/样式/代码/已渲染控件及真正的思维链块。 */
+function shouldSkipElement(el) {
+    if (!el || el.nodeType !== ELEMENT_NODE) return false;
+    const tag = String(el.tagName || '').toUpperCase();
+    if (SKIP_TAGS.has(tag)) return true;
+    if (el.dataset?.stAiRendered === '1' || el.matches?.(RENDERED_SELECTOR)) return true;
+    return isReasoningElement(el);
+}
+
+/** 使用 TreeWalker 递归收集可替换的文本节点（支持嵌套在自定义 XML 标签或状态栏混排中的文本）。 */
+function collectScannableTextNodes(root) {
+    const walker = document.createTreeWalker(
+        root,
+        NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+        {
+            acceptNode(current) {
+                if (current.nodeType === ELEMENT_NODE) {
+                    return shouldSkipElement(current)
+                        ? NodeFilter.FILTER_REJECT
+                        : NodeFilter.FILTER_SKIP;
+                }
+                return current.nodeValue ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+            },
+        },
+        false,
+    );
+    const nodes = [];
+    let current;
+    while ((current = walker.nextNode()) !== null) {
+        nodes.push(current);
+    }
+    return nodes;
+}
 
 /**
  * 处理一个 .mes_text 元素。
@@ -34,27 +123,28 @@ let eventsBound = false;
  * 语音/视频标签：已生成（带 src）的总是渲染成播放器；未生成的只在对应功能开启时给按钮。
  */
 export function processMessageElement(node, { allowImageRequests = true } = {}) {
-    const text = node.textContent;
-    if (node.dataset.stGptProcessed === '1') {
-        if (node.dataset.stGptText === text) return false; // 渲染后的内容没变，已处理过
-        delete node.dataset.stGptProcessed; // 流式输出又追加了内容，重新处理
+    if (!node) return false;
+    const modeKey = allowImageRequests ? '1' : '0';
+    const text = node.textContent || '';
+    if (node.dataset.stGptProcessed === '1'
+        && node.dataset.stGptMode === modeKey
+        && node.dataset.stGptText === text) {
+        return false; // 渲染后的内容和模式均未变化，跳过重复扫描
     }
+    delete node.dataset.stGptProcessed;
     if (!hasInlineRenderableTag(text)) return false; // 廉价预筛
 
     const re = new RegExp(RENDERABLE_SOURCE, 'gi');
     if (!re.test(text)) return false;
     re.lastIndex = 0;
 
-    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null, false);
-    const nodes = [];
-    while (walker.nextNode()) {
-        // 已替换的播放器/按钮不再作为原始标签扫描，避免把台词内的标签再次渲染。
-        if (walker.currentNode.parentElement?.closest('.st_ai_media, .st_gpt_inline_img_wrap, .st_gpt_inline_gen')) continue;
-        // 思维链/折叠块里的示例标签不当真，也不让它们跟正文的标签拼成一段把正文吃掉
-        if (walker.currentNode.parentElement?.closest('details, .mes_reasoning, .mes_reasoning_details, [class*="think"], [class*="reasoning"]')) continue;
-        nodes.push(walker.currentNode);
+    const nodes = collectScannableTextNodes(node);
+    if (!nodes.length) {
+        node.dataset.stGptProcessed = '1';
+        node.dataset.stGptMode = modeKey;
+        node.dataset.stGptText = text;
+        return false;
     }
-    if (!nodes.length) return false;
 
     const fullText = nodes.map((n) => n.textContent).join('');
     const messageId = getMessageIdFromElement(node);
@@ -85,18 +175,26 @@ export function processMessageElement(node, { allowImageRequests = true } = {}) 
             const ordinal = seen + renderedBefore;
             mediaSeen.set(seenKey, seen + 1);
             const allowed = media.src || (allowImageRequests && readMediaSettings(settings, MEDIA_SECTION[media.kind]).enabled);
-            const replacement = allowed ? createMediaElement(m[0], messageId, ordinal) : document.createTextNode(m[0]);
+            if (!allowed) continue;
+            const replacement = createMediaElement(m[0], messageId, ordinal);
+            if (replacement?.nodeType === ELEMENT_NODE && replacement.dataset) replacement.dataset.stAiRendered = '1';
             matches.push({ start: m.index, end: re.lastIndex, replacement });
             continue;
         }
         const prompt = getImageRequestPrompt(m);
-        let replacement;
-        if (prompt && allowImageRequests) replacement = createInlineGenerateButton(prompt, m[0], messageId);
-        else if (prompt) replacement = document.createTextNode(m[0]);
-        else replacement = createInlineImageWrapper(parseInlineImageMarker(m[0]));
+        if (prompt && !allowImageRequests) continue;
+        const replacement = prompt
+            ? createInlineGenerateButton(prompt, m[0], messageId)
+            : createInlineImageWrapper(parseInlineImageMarker(m[0]));
+        if (replacement?.nodeType === ELEMENT_NODE && replacement.dataset) replacement.dataset.stAiRendered = '1';
         matches.push({ start: m.index, end: re.lastIndex, replacement });
     }
-    if (!matches.length) return false;
+    if (!matches.length) {
+        node.dataset.stGptProcessed = '1';
+        node.dataset.stGptMode = modeKey;
+        node.dataset.stGptText = text;
+        return false;
+    }
 
     for (const { node: textNode, start: nodeStart, end: nodeEnd } of ranges) {
         const hits = matches.filter(({ start, end }) => start < nodeEnd && end > nodeStart);
@@ -119,9 +217,10 @@ export function processMessageElement(node, { allowImageRequests = true } = {}) 
     }
 
     node.dataset.stGptProcessed = '1';
-    // 缓存替换后的文字。宿主可能保留这个元素、把同一段原文重新写回；
-    // 若缓存原文，就会误认为已处理，让恢复出来的媒体标签一直留在正文里。
-    node.dataset.stGptText = node.textContent;
+    node.dataset.stGptMode = modeKey;
+    // 缓存替换后的文字。宿主或状态栏脚本可能保留元素并重绘原文；
+    // 若缓存原文，就会误认为已处理，让恢复出来的标签一直留在正文里。
+    node.dataset.stGptText = node.textContent || '';
     return true;
 }
 
@@ -133,7 +232,10 @@ export function processMessageById(messageId, { allowImageRequests = false } = {
 
 /** 优先 .mes_text；只有整条 .mes 里的标签不在 .mes_text 内时才处理 .mes。 */
 function getScanTargets() {
-    const roots = [...document.querySelectorAll('#chat .mes_text, #chat .mes')];
+    const chatRoot = document.getElementById('chat');
+    const roots = chatRoot
+        ? [...chatRoot.querySelectorAll('.mes_text, .mes')]
+        : [...document.querySelectorAll('.mes_text, .mes')];
     return roots.filter((node) => {
         if (!node?.textContent || !hasInlineRenderableTag(node.textContent)) return false;
         if (!node.classList?.contains('mes')) return true;
@@ -143,12 +245,17 @@ function getScanTargets() {
 }
 
 export async function scanInlineMessages() {
+    ensureObserver();
     const settings = await getSettings();
+    let changed = false;
     for (const node of getScanTargets()) {
         if (shouldProcessInlineText(node.textContent, settings)) {
-            processMessageElement(node, { allowImageRequests: !!settings.enabled });
+            if (processMessageElement(node, { allowImageRequests: !!settings.enabled })) {
+                changed = true;
+            }
         }
     }
+    return changed;
 }
 
 export function scheduleScan(delay = LIMITS.scanDebounceMs) {
@@ -156,12 +263,25 @@ export function scheduleScan(delay = LIMITS.scanDebounceMs) {
     scanTimer = setTimeout(() => { scanTimer = null; scanInlineMessages(); }, delay);
 }
 
+/** 针对 TauriTavern 扩展/状态栏脚本延迟重绘 DOM 的防抖复检。 */
+function scheduleRecheck(delay = RECHECK_DELAY_MS) {
+    if (recheckTimer) clearTimeout(recheckTimer);
+    recheckTimer = setTimeout(() => { recheckTimer = null; scanInlineMessages(); }, delay);
+}
+
 /**
- * ST 会在生成结束后多次重渲染消息，单次扫描经常被覆盖掉，
+ * ST / TauriTavern 会在生成结束后多次重渲染消息（含状态栏/变量脚本二次重绘），
  * 所以事件触发时打一串扫描 + 一段时间的轮询兜底。
  */
 export function scanBurst() {
-    for (const delay of [0, 500, 2000, 5000]) setTimeout(scanInlineMessages, delay);
+    ensureObserver();
+    for (const delay of BURST_DELAYS_MS) {
+        const id = setTimeout(() => {
+            burstTimers.delete(id);
+            scanInlineMessages();
+        }, delay);
+        burstTimers.add(id);
+    }
     startScanInterval();
 }
 
@@ -192,27 +312,86 @@ export function registerSystemPrompt() {
     return setExtensionPrompt(EXT_ID, active ? instruction : '', placement);
 }
 
+/** 判断某条 MutationRecord 是否仅为本插件自身替换文本为内联控件引起的变更。 */
+function isOwnRenderMutation(m) {
+    if (m.type !== 'childList' || !m.addedNodes?.length) return false;
+    let hasRenderedEl = false;
+    for (const n of m.addedNodes) {
+        if (n.nodeType === ELEMENT_NODE) {
+            if (n.dataset?.stAiRendered === '1' || n.matches?.(RENDERED_SELECTOR)) {
+                hasRenderedEl = true;
+            } else {
+                return false;
+            }
+        } else if (n.nodeType !== TEXT_NODE) {
+            return false;
+        }
+    }
+    if (!hasRenderedEl) return false;
+    for (const n of m.removedNodes || []) {
+        if (n.nodeType !== TEXT_NODE) return false;
+    }
+    return true;
+}
+
+/** 判断变更是否可能影响聊天消息正文（排除本插件自身面板与内联控件内部更新）。 */
+function isRelevantMutation(m) {
+    if (isOwnRenderMutation(m)) return false;
+    const targetEl = m.target?.nodeType === ELEMENT_NODE ? m.target : m.target?.parentElement;
+    if (targetEl?.closest?.(OWN_UI_SELECTOR)) return false;
+    if (observedTarget && observedTarget === document.body) {
+        if (targetEl?.closest?.('#chat, .mes, .mes_text')) return true;
+        for (const n of m.addedNodes || []) {
+            if (n.nodeType === ELEMENT_NODE && (n.matches?.('#chat, .mes, .mes_text') || n.querySelector?.('#chat, .mes, .mes_text'))) {
+                return true;
+            }
+        }
+        return false;
+    }
+    return true;
+}
+
+function handleMutations(mutations) {
+    if (!mutations.some(isRelevantMutation)) return;
+    scheduleScan(LIMITS.scanDebounceMs);
+    scheduleRecheck(RECHECK_DELAY_MS);
+}
+
+/** 确保 MutationObserver 挂在当前存活的 #chat（或兜底 document.body）上。 */
+function ensureObserver() {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return false;
+    const target = document.getElementById('chat') || document.body;
+    if (!target) return false;
+    if (observer && observedTarget === target && observedTarget.isConnected) return true;
+    observer?.disconnect();
+    observer = new MutationObserver(handleMutations);
+    observer.observe(target, { childList: true, subtree: true, characterData: true });
+    observedTarget = target;
+    return true;
+}
+
 export function stopScanner() {
     if (intervalId) { clearInterval(intervalId); intervalId = null; }
     intervalStopAt = 0;
     if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
+    if (recheckTimer) { clearTimeout(recheckTimer); recheckTimer = null; }
+    for (const id of burstTimers) clearTimeout(id);
+    burstTimers.clear();
     observer?.disconnect();
     observer = null;
+    observedTarget = null;
 }
 
 /** 挂 MutationObserver + ST 事件；重复调用会先清理旧的，避免多次加载时泄漏。 */
 export function initScanner() {
     stopScanner();
     registerSystemPrompt();
-    scanBurst();
 
-    const target = document.getElementById('chat') || document.body;
-    if (!target) {
+    if (!ensureObserver()) {
         log.warn('找不到聊天容器，扫描器未启动');
         return false;
     }
-    observer = new MutationObserver(() => scheduleScan(100));
-    observer.observe(target, { childList: true, subtree: true, characterData: true });
+    scanBurst();
 
     if (!eventsBound) {
         eventsBound = true;

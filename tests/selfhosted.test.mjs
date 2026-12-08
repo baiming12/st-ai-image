@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    buildSelfHostedPlan, fillWorkflow, parseSize, parseWorkflow, pickComfyOutput, placeholderValues, runSelfHosted, serviceRoot,
+    buildSdAuthHeader, buildSelfHostedPlan, fillWorkflow, parseSize, parseWorkflow, pickComfyOutput, placeholderValues, runSelfHosted, serviceRoot,
 } from '../src/media/selfhosted.js';
 import { buildRequest, isLocalBase, needsKey } from '../src/media/providers.js';
 import { readMediaSettings } from '../src/media/media-settings.js';
@@ -141,6 +141,24 @@ test('SD WebUI：经酒馆发 /api/sd/generate（参数+url+auth），直连发 
     assert.equal(direct.calls[0].init.headers.Authorization, `Basic ${Buffer.from('用户:密码').toString('base64')}`);
     const empty = fakeFetch([['/api/sd/generate', () => json({ images: [] })]]);
     await assert.rejects(runSelfHosted(plan, { viaTavern: true, tavernHeaders: () => ({}), fetch: empty }), /没有返回图片/);
+});
+
+test('SD WebUI 认证头：含冒号发 Basic，不含冒号发 Bearer（适配 Nightmare Mobile），留空不发', async () => {
+    assert.equal(buildSdAuthHeader(''), null);
+    assert.equal(buildSdAuthHeader('   '), null);
+    assert.equal(buildSdAuthHeader('user:pass'), `Basic ${Buffer.from('user:pass').toString('base64')}`);
+    assert.equal(buildSdAuthHeader('nm_local_token_123'), 'Bearer nm_local_token_123');
+    assert.equal(buildSdAuthHeader('  Bearer nm_local_token_123  '), 'Bearer nm_local_token_123');
+
+    const bearerPlan = buildSelfHostedPlan('image', { provider: 'sdwebui', base: 'http://127.0.0.1:7860', auth: 'nm_secret_token', size: '512x512' }, 'cat', { random: () => 2 });
+    const directBearer = fakeFetch([['http://127.0.0.1:7860/sdapi/v1/txt2img', () => json({ images: [PNG.toString('base64')] })]]);
+    await runSelfHosted(bearerPlan, { viaTavern: false, fetch: directBearer });
+    assert.equal(directBearer.calls[0].init.headers.Authorization, 'Bearer nm_secret_token');
+
+    const noAuthPlan = buildSelfHostedPlan('image', { provider: 'sdwebui', base: 'http://127.0.0.1:7860', auth: '', size: '512x512' }, 'cat', { random: () => 3 });
+    const directNoAuth = fakeFetch([['http://127.0.0.1:7860/sdapi/v1/txt2img', () => json({ images: [PNG.toString('base64')] })]]);
+    await runSelfHosted(noAuthPlan, { viaTavern: false, fetch: directNoAuth });
+    assert.equal(directNoAuth.calls[0].init.headers.Authorization, undefined);
 });
 
 test('Key 可以留空：自建服务和本机/局域网地址；留空时不发空的 Authorization', () => {
