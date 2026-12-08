@@ -3,13 +3,37 @@
  * 旧版 localStorage 设置会自动迁移一次。媒体库索引存在当前聊天元数据；旧版 IndexedDB 供旧记录读取。
  */
 import { DEFAULT_SETTINGS, EXT_ID, LEGACY_SETTINGS_KEY, PRESET_KEY } from './core/constants.js';
+import { SDWEBUI_DEFAULT_PARAMS } from './core/image-profiles.js';
+import { mergeBuiltinSdWebuiPresets } from './core/library.js';
 import { log } from './core/notify.js';
 import { getContext } from './st/context.js';
 
 let cache = null;
 let inflight = null;
 
-const withDefaults = (partial) => ({ ...DEFAULT_SETTINGS, ...(partial || {}) });
+/**
+ * 兼容已有本地配置：只增量补全缺失的 SD WebUI 内置画师串与空额外参数，
+ * 不覆盖已保存的 WebUI 地址、模型名、认证令牌与非空自定义配置。
+ */
+export function applyBuiltinDefaults(settings) {
+    let next = mergeBuiltinSdWebuiPresets(settings);
+    if (next.imageProvider === 'sdwebui' && !String(next.imageParams ?? '').trim()) {
+        next = { ...next, imageParams: SDWEBUI_DEFAULT_PARAMS };
+    }
+    const sdProfile = next.imageProfiles?.sdwebui;
+    if (sdProfile && typeof sdProfile === 'object' && !Array.isArray(sdProfile) && !String(sdProfile.imageParams ?? '').trim()) {
+        next = {
+            ...next,
+            imageProfiles: {
+                ...next.imageProfiles,
+                sdwebui: { ...sdProfile, imageParams: SDWEBUI_DEFAULT_PARAMS },
+            },
+        };
+    }
+    return next;
+}
+
+const withDefaults = (partial) => applyBuiltinDefaults({ ...DEFAULT_SETTINGS, ...(partial || {}) });
 
 async function load() {
     const ctx = getContext();

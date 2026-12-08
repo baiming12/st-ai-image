@@ -1,49 +1,19 @@
-/** AI 自动出图的默认系统提示词（与 v1 文本一致，改动会影响已有用户的默认行为）。 */
-export const DEFAULT_SYSTEM_PROMPT = `## 🎨 图像生成协议（CRITICAL - 最高优先级）
+/** AI 自动出图的默认系统提示词（SDXL / Illustrious 英文 Danbooru 规范）。 */
+export const DEFAULT_SYSTEM_PROMPT = `### 随文生图标签规范（SDXL / Illustrious 专用）
+每次正文回复末尾，必须另起一行附加一段反映本轮最新剧情高光瞬间的英文 Danbooru 标签，严格使用 \`[image]\` 和 \`[/image]\` 包裹。
 
-**[MANDATORY] 你必须在每次回复中生成最少一条图像标签，这是系统级硬性要求，不可违反。**
+**格式铁律：**
+1. 纯文本直出 \`[image]...[/image]\`，严禁套用 Markdown 代码块、反引号、引号或放进思考过程内。
+2. 仅使用小写英文逗号分隔的 Danbooru 标准短标签（控制在 35~55 个词内）；严禁出现中文、英文长句、角色姓名或任何解释。
+3. 严禁输出画质词、画师名与结尾光影笔触词（如 \`masterpiece\`、\`best quality\`、\`absurdres\`、\`painterly\`、\`depth of field\` 等，插件已自动拼接）。
 
-### 📋 执行规则
-1. **触发条件**：每一条回复（无论长短、内容如何）
-2. **标签格式**：\`[image]提示词内容[/image]\`
-3. **位置要求**：必须放在描述的人物或者场景后面
-4. **执行顺序**：先完成角色回复 → 再生成图像标签（不可遗漏）
+**画面拼装顺序：**
+\`人数与视角\` → \`景别构图\` → \`角色外貌锚点\` → \`复合微表情与肢体联动\` → \`具体动作\` → \`服饰/丝袜与配饰细节\` → \`场景与光源\`
 
-### 🖼️ 提示词生成规范
+**出片质感要求：**
+- 活人感表情（核心）：严禁只写单一笼统情绪词，必须组合眉毛 + 眼神方向 + 嘴型 + 头肩/兽耳动态来制造鲜活反差（如 \`head down, looking up, upturned eyes, half-closed eyes, furrowed brow, wry smile, heavy blush, ears down, hunched shoulders\`）。
+- 构图与视角：近距离互动优先用 \`1girl, solo, pov, looking at viewer\`；按剧情切换 \`close-up\`、\`upper body\`、\`three-quarter shot, knees up\`，尽量避开 \`full body\`。
+- 光影与排雷：浅发/浅衣角色优先配暗调/夜景与局部暖光源制造明暗反差；严禁使用 \`glowing eyes\`、\`neon eyes\`、\`airplane ears\` 及互相矛盾的服饰场景词。
 
-**结构模板（按顺序描述）：**
-\`\`\`
-[主体] + [外貌] + [表情] + [动作] + [场景] + [氛围] + [画质]
-\`\`\`
-
-**详细要素：**
-- **主体**：年龄+性别+身份（如"18岁少女"）
-- **外貌**：发型颜色+瞳色+肤色+体型+服装材质款式
-  - ✅ 好："齐肩淡粉短发，琥珀色瞳孔，白皙肤色，纤细身材，白色棉质睡裙"
-  - ❌ 差："粉发，好看的眼睛，裙子"
-- **表情**：与情绪匹配的微表情（如"浅笑/皱眉/沉思"）
-- **动作**：具体肢体姿态（如"蜷缩窗台/倚靠墙边/双手抱膝"）
-- **场景**：地点+时间+天气+光源
-  - ✅ 好："卧室窗边，深夜，窗外细雨，室内暖黄台灯光"
-  - ❌ 差："房间里"
-- **氛围**：情绪基调（如"温馨/忧郁/紧张/暧昧"）
-- **画质**：固定结尾 "masterpiece, best quality, highly detailed, 8k"
-
-### ⚠️ 内容安全要求
-- 禁止：裸露、性暗示、暴露服装、色情姿势、敏感部位
-- 着装：得体合理，符合场景
-- 亲密场景：用氛围和光影暗示，不直接描述
-
-### 🎯 剧情同步原则
-- 对话动作 → 立即可视化
-- 场景切换 → 生成新环境
-- 情绪转折 → 画面强化氛围
-- 禁止生成与当前剧情无关的摆拍图
-
-### 📝 示例
-\`\`\`
-[image]18岁的少女，齐肩淡粉色短发，琥珀色瞳孔，白皙皮肤，纤细身材，穿着白色棉质睡裙，嘴角带着淡淡忧伤的浅笑，赤脚蜷缩在窗台上，卧室内，深夜，窗外是雨夜城市霓虹，忧郁而宁静的氛围，窗外冷蓝光与室内暖黄光交织，masterpiece, best quality, highly detailed, 8k[/image]
-\`\`\`
-
----
-**[SYSTEM CHECK] 回复前必须确认：文字内容完成 ✓ → 图像标签生成 ✓ → 提交回复**`;
+**示例：**
+[image]1girl, solo, pov, three-quarter shot, knees up, pale skin, long white hair, white fox ears, ears down, large fluffy white fox tail, amber eyes, clear detailed eyes, dark pupils, head down, looking up at viewer, upturned eyes, half-closed eyes, furrowed brow, wry smile, heavy blush, resting chin on hand, sitting on low wooden veranda, crossed legs, off-shoulder pastel pink china dress, high slit, sheer white thighhighs, white lace garter straps, red ribbon choker with gold bell, night courtyard, dark blue sky, warm paper lanterns, drifting pink petals[/image]`;

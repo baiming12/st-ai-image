@@ -77,6 +77,66 @@ export function importItems(items, text, { normalizeItem, single, fallbackName }
 
 export const blankPromptPreset = () => ({ prefix: '', suffix: '', negative: '' });
 
+export const SDWEBUI_BUILTIN_DEFAULT_PRESET = '灵动暗夜厚涂';
+const SDWEBUI_COMMON_NEGATIVE = 'low quality, worst quality, normal quality, text, signature, jpeg artifacts, bad anatomy, bad hands, extra fingers, missing fingers, old, early, copyright name, watermark, artist name, futa with female, futanari, skinny, ribs, glowing eyes, neon eyes, overexposed, bright background, white background, flat color, cel shading, thick outlines';
+const SDWEBUI_COMMON_SUFFIX = 'chiaroscuro, dramatic rim light, painterly, delicate brushwork, depth of field';
+const SDWEBUI_LIGHT_SUFFIX = 'dramatic rim light, painterly, delicate brushwork, depth of field';
+
+export const SDWEBUI_BUILTIN_PRESETS = {
+    灵动暗夜厚涂: {
+        prefix: String.raw`masterpiece, best quality, very aesthetic, absurdres, (ask \(askzy\):0.95), (sho \(sho lmaru\):0.75), (rei \(sanbonzakura\):0.45)`,
+        suffix: SDWEBUI_COMMON_SUFFIX,
+        negative: SDWEBUI_COMMON_NEGATIVE,
+    },
+    清冷油画仙气: {
+        prefix: String.raw`masterpiece, best quality, very aesthetic, absurdres, (ask \(askzy\):1.2), (rei \(sanbonzakura\):0.6), (reoen:0.5)`,
+        suffix: SDWEBUI_COMMON_SUFFIX,
+        negative: SDWEBUI_COMMON_NEGATIVE,
+    },
+    软萌通透肉感: {
+        prefix: String.raw`masterpiece, best quality, very aesthetic, absurdres, (ningen mame:0.9), (sho \(sho lmaru\):0.8), (ke-ta:0.55)`,
+        suffix: SDWEBUI_COMMON_SUFFIX,
+        negative: SDWEBUI_COMMON_NEGATIVE,
+    },
+    轻快日系漫感: {
+        prefix: String.raw`masterpiece, best quality, very aesthetic, absurdres, (anmi:0.85), (shiratama \(shiratamaco\):0.75), (fuzichoco:0.5)`,
+        suffix: SDWEBUI_LIGHT_SUFFIX,
+        negative: SDWEBUI_COMMON_NEGATIVE,
+    },
+    锐利高对比御姐: {
+        prefix: String.raw`masterpiece, best quality, very aesthetic, absurdres, (miv4t:0.9), (dino \(dinoartforame\):0.75), (ask \(askzy\):0.5)`,
+        suffix: SDWEBUI_COMMON_SUFFIX,
+        negative: SDWEBUI_COMMON_NEGATIVE,
+    },
+};
+
+const isPromptPresetEmpty = (p) => !p || (!String(p.prefix ?? '').trim() && !String(p.suffix ?? '').trim() && !String(p.negative ?? '').trim());
+
+/**
+ * 为 SD WebUI 补全内置画师串预设（按名称增量合并，不覆盖已有同名预设）。
+ * 若当前选中的「默认」画师串为空，自动切换到「灵动暗夜厚涂」。
+ */
+export function mergeBuiltinSdWebuiPresets(s) {
+    const current = readPromptPresets(s, 'sdwebui');
+    const items = { ...current.items };
+    let changed = !validProfile(s?.promptPresetProfiles?.sdwebui);
+    for (const [name, preset] of Object.entries(SDWEBUI_BUILTIN_PRESETS)) {
+        if (!Object.hasOwn(items, name)) {
+            items[name] = { ...preset };
+            changed = true;
+        }
+    }
+    let active = current.active;
+    if (active === DEFAULT_NAME && isPromptPresetEmpty(items[DEFAULT_NAME]) && Object.hasOwn(items, SDWEBUI_BUILTIN_DEFAULT_PRESET)) {
+        active = SDWEBUI_BUILTIN_DEFAULT_PRESET;
+        changed = true;
+    }
+    if (!changed) return s;
+    const profiles = { ...(s?.promptPresetProfiles || {}) };
+    profiles.sdwebui = { items, active, random: current.random };
+    return { ...s, promptPresetProfiles: profiles };
+}
+
 export function normalizePromptPreset(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     const pick = (...keys) => String(keys.map((k) => value[k]).find((v) => typeof v === 'string') ?? '').slice(0, 8000);

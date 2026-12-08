@@ -9,12 +9,14 @@ export const PROFILE_KEYS = ['apiBase', 'apiKey', 'model', 'imageParams', 'size'
 const RELAY = new Set(['auto', 'openai', 'chat', 'gemini']);
 export const profileGroup = (provider) => (!provider || RELAY.has(provider) ? 'relay' : provider);
 
+export const SDWEBUI_DEFAULT_PARAMS = '{"steps": 22, "cfg_scale": 4.5, "sampler_name": "Euler a", "width": 832, "height": 1216}';
+
 /** 第一次切到某个接口时用的初始值。 */
 const FIRST_TIME = {
     relay: { size: '1024x1024' },
     novelai: { apiBase: 'https://image.novelai.net', model: 'nai-diffusion-4-5-full', size: '832x1216' },
     comfyui: { apiBase: 'http://127.0.0.1:8188', model: '', size: '832x1216' },
-    sdwebui: { apiBase: 'http://127.0.0.1:7860', model: '', size: '832x1216' },
+    sdwebui: { apiBase: 'http://127.0.0.1:7860', model: '', size: '832x1216', imageParams: SDWEBUI_DEFAULT_PARAMS },
     minimax: { apiBase: 'https://api.minimax.cn', model: 'image-01', size: '1024x1024' },
     dashscope: { apiBase: 'https://dashscope.aliyuncs.com', model: 'wan2.2-t2i-flash', size: '1024x1024' },
     stability: { apiBase: 'https://api.stability.ai', model: 'core', size: '1024x1024' },
@@ -36,5 +38,6 @@ export function switchImageProvider(settings, next) {
     const loaded = saved && typeof saved === 'object'
         ? snapshot({ ...settings, ...saved })
         : { apiBase: '', apiKey: '', model: '', imageParams: '', size: settings.size, ...FIRST_TIME[to] };
+    if (to === 'sdwebui' && !String(loaded.imageParams ?? '').trim()) loaded.imageParams = SDWEBUI_DEFAULT_PARAMS;
     return { ...settings, ...loaded, imageProvider: next, imageProfiles: profiles };
 }
