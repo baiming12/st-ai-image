@@ -78,37 +78,109 @@ export function importItems(items, text, { normalizeItem, single, fallbackName }
 export const blankPromptPreset = () => ({ prefix: '', suffix: '', negative: '' });
 
 export const SDWEBUI_BUILTIN_DEFAULT_PRESET = '灵动暗夜厚涂';
+export const MODEL_GROUPS = [
+    ['all', '全部'],
+    ['illustrious', 'Illustrious'],
+    ['anima', 'Anima'],
+    ['other', '其他'],
+];
+const VALID_MODEL_GROUPS = new Set(['illustrious', 'anima', 'other']);
+
 const SDWEBUI_COMMON_NEGATIVE = 'low quality, worst quality, normal quality, text, signature, jpeg artifacts, bad anatomy, bad hands, extra fingers, missing fingers, old, early, copyright name, watermark, artist name, futa with female, futanari, skinny, ribs, glowing eyes, neon eyes, overexposed, bright background, white background, flat color, cel shading, thick outlines';
 const SDWEBUI_COMMON_SUFFIX = 'chiaroscuro, dramatic rim light, painterly, delicate brushwork, depth of field';
 const SDWEBUI_LIGHT_SUFFIX = 'dramatic rim light, painterly, delicate brushwork, depth of field';
+const ANIMA_COMMON_NEGATIVE = 'worst quality, low quality, score_1, score_2, score_3, blurry, bad anatomy, bad hands, extra fingers, missing fingers, distorted face, jpeg artifacts, text, watermark, logo, signature, artist name';
 
 export const SDWEBUI_BUILTIN_PRESETS = {
     灵动暗夜厚涂: {
+        group: 'illustrious',
         prefix: String.raw`masterpiece, best quality, very aesthetic, absurdres, (ask \(askzy\):0.95), (sho \(sho lmaru\):0.75), (rei \(sanbonzakura\):0.45)`,
         suffix: SDWEBUI_COMMON_SUFFIX,
         negative: SDWEBUI_COMMON_NEGATIVE,
     },
     清冷油画仙气: {
+        group: 'illustrious',
         prefix: String.raw`masterpiece, best quality, very aesthetic, absurdres, (ask \(askzy\):1.2), (rei \(sanbonzakura\):0.6), (reoen:0.5)`,
         suffix: SDWEBUI_COMMON_SUFFIX,
         negative: SDWEBUI_COMMON_NEGATIVE,
     },
     软萌通透肉感: {
+        group: 'illustrious',
         prefix: String.raw`masterpiece, best quality, very aesthetic, absurdres, (ningen mame:0.9), (sho \(sho lmaru\):0.8), (ke-ta:0.55)`,
         suffix: SDWEBUI_COMMON_SUFFIX,
         negative: SDWEBUI_COMMON_NEGATIVE,
     },
     轻快日系漫感: {
+        group: 'illustrious',
         prefix: String.raw`masterpiece, best quality, very aesthetic, absurdres, (anmi:0.85), (shiratama \(shiratamaco\):0.75), (fuzichoco:0.5)`,
         suffix: SDWEBUI_LIGHT_SUFFIX,
         negative: SDWEBUI_COMMON_NEGATIVE,
     },
     锐利高对比御姐: {
+        group: 'illustrious',
         prefix: String.raw`masterpiece, best quality, very aesthetic, absurdres, (miv4t:0.9), (dino \(dinoartforame\):0.75), (ask \(askzy\):0.5)`,
         suffix: SDWEBUI_COMMON_SUFFIX,
         negative: SDWEBUI_COMMON_NEGATIVE,
     },
+    '[Anima] 暗夜电影厚涂': {
+        group: 'anima',
+        prefix: String.raw`masterpiece, best quality, very aesthetic, score_9, score_8, highres, absurdres, newest, (@ask \(askzy\):1.0), (@ciloranko:0.85), (@rei \(sanbonzakura\):0.55)`,
+        suffix: 'chiaroscuro, dramatic rim light, painterly, delicate brushwork, depth of field',
+        negative: `${ANIMA_COMMON_NEGATIVE}, flat color, overexposed, white background`,
+    },
+    '[Anima] 清冷油画仙气': {
+        group: 'anima',
+        prefix: String.raw`masterpiece, best quality, very aesthetic, score_9, score_8, highres, absurdres, newest, (@ask \(askzy\):1.1), (@rei \(sanbonzakura\):0.75), (@reoen:0.6)`,
+        suffix: 'ethereal atmosphere, soft volumetric light, painterly, delicate brushwork, depth of field',
+        negative: `${ANIMA_COMMON_NEGATIVE}, flat color, overexposed, harsh shadows`,
+    },
+    '[Anima] 半厚涂华丽光影': {
+        group: 'anima',
+        prefix: 'masterpiece, best quality, very aesthetic, score_9, score_8, highres, absurdres, newest, (@wlop:0.9), (@nixeu:0.75), (@guweiz:0.55)',
+        suffix: 'dramatic lighting, glowing particles, cinematic composition, sharp focus, depth of field',
+        negative: `${ANIMA_COMMON_NEGATIVE}, flat color, cel shading, chibi`,
+    },
+    '[Anima] 锐利高对比御姐': {
+        group: 'anima',
+        prefix: String.raw`masterpiece, best quality, very aesthetic, score_9, score_8, highres, absurdres, newest, (@miv4t:0.95), (@dino \(dinoartforame\):0.8), (@liduke:0.55)`,
+        suffix: 'high contrast, dramatic rim light, crisp details, cinematic lighting',
+        negative: `${ANIMA_COMMON_NEGATIVE}, overexposed, washed out, flat color`,
+    },
+    '[Anima] 软萌通透肉感': {
+        group: 'anima',
+        prefix: String.raw`masterpiece, best quality, very aesthetic, score_9, score_8, highres, absurdres, newest, (@ningen mame:0.95), (@ke-ta:0.7), (@hiten \(hitenkei\):0.65)`,
+        suffix: 'soft lighting, translucent skin, delicate shading, depth of field',
+        negative: `${ANIMA_COMMON_NEGATIVE}, harsh shadows, thick outlines, overexposed`,
+    },
+    '[Anima] 轻快日系漫感': {
+        group: 'anima',
+        prefix: String.raw`masterpiece, best quality, very aesthetic, score_9, score_8, highres, absurdres, newest, (@anmi:0.9), (@shiratama \(shiratamaco\):0.8), (@fuzichoco:0.55)`,
+        suffix: 'vibrant colors, soft rim light, delicate brushwork, airy atmosphere',
+        negative: `${ANIMA_COMMON_NEGATIVE}, muddy colors, dark murky background, thick outlines`,
+    },
+    '[Anima] 华丽幻想大场景': {
+        group: 'anima',
+        prefix: 'masterpiece, best quality, very aesthetic, score_9, score_8, highres, absurdres, newest, (@torino aqua:0.95), (@rella:0.75), (@fuzichoco:0.6)',
+        suffix: 'intricate background, lens flare, ethereal lighting, depth of field',
+        negative: `${ANIMA_COMMON_NEGATIVE}, simple background, white background, flat color`,
+    },
+    '[Anima] 潮流张力赛璐璐': {
+        group: 'anima',
+        prefix: 'masterpiece, best quality, very aesthetic, score_9, score_8, highres, absurdres, newest, (@mika pikazo:0.85), (@yoneyama mai:0.8), (@morikura en:0.55)',
+        suffix: 'dynamic composition, vivid color palette, crisp lineart, anime coloring',
+        negative: `${ANIMA_COMMON_NEGATIVE}, dull colors, muddy shading, blurry`,
+    },
 };
+
+export function inferPresetModelGroup(name, preset) {
+    const explicit = String(preset?.group || '').toLowerCase();
+    if (VALID_MODEL_GROUPS.has(explicit)) return explicit;
+    const title = String(name || '');
+    const prefix = String(preset?.prefix || '');
+    if (/anima/i.test(title) || /(?:^|[\s,(])@[a-z0-9_]/i.test(prefix)) return 'anima';
+    if (/illustrious|sdxl/i.test(title) || SDWEBUI_BUILTIN_PRESETS[title]?.group === 'illustrious') return 'illustrious';
+    return 'other';
+}
 
 const isPromptPresetEmpty = (p) => !p || (!String(p.prefix ?? '').trim() && !String(p.suffix ?? '').trim() && !String(p.negative ?? '').trim());
 
@@ -124,6 +196,9 @@ export function mergeBuiltinSdWebuiPresets(s) {
         if (!Object.hasOwn(items, name)) {
             items[name] = { ...preset };
             changed = true;
+        } else if (!items[name].group && preset.group) {
+            items[name] = { ...items[name], group: preset.group };
+            changed = true;
         }
     }
     let active = current.active;
@@ -137,21 +212,99 @@ export function mergeBuiltinSdWebuiPresets(s) {
     return { ...s, promptPresetProfiles: profiles };
 }
 
+/** 解析来自剪贴板/文件的画师串 JSON（兼容 st-ai-image 对象、Android App 数组、st-chatu8 及单条预设）。 */
+export function parseImportedPresetsText(text) {
+    let data;
+    try { data = JSON.parse(String(text ?? '').trim()); } catch { throw new Error('剪贴板/文件内容不是有效的 JSON'); }
+    if (data && typeof data === 'object' && !Array.isArray(data) && data.presets) data = data.presets;
+    const out = {};
+    if (Array.isArray(data)) {
+        for (const item of data) {
+            const norm = normalizePromptPreset(item);
+            if (!norm) continue;
+            const key = uniqueName(out, item?.name || DEFAULT_NAME);
+            out[key] = norm;
+        }
+    } else if (data && typeof data === 'object') {
+        const isSingle = ['prefix', 'suffix', 'negative', 'fixedPrompt', 'negativePrompt'].some((k) => typeof data[k] === 'string');
+        if (isSingle) {
+            const norm = normalizePromptPreset(data);
+            if (norm) out[cleanName(data.name) || DEFAULT_NAME] = norm;
+        } else {
+            for (const [name, value] of Object.entries(data)) {
+                const norm = normalizePromptPreset(value);
+                if (!norm) continue;
+                const key = uniqueName(out, name);
+                out[key] = norm;
+            }
+        }
+    }
+    if (!Object.keys(out).length) throw new Error('未识别到可导入的画师串');
+    return out;
+}
+
+/* ---------- 可激活 LoRA 触发词 ---------- */
+
+export function normalizeLoraList(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    const seenIds = new Set();
+    for (let i = 0; i < list.length; i++) {
+        const raw = list[i];
+        if (!raw || typeof raw !== 'object') continue;
+        const name = cleanName(raw.name);
+        const trigger = String(raw.trigger ?? '').trim().slice(0, 2000);
+        const loraTag = String(raw.loraTag ?? '').trim().slice(0, 500);
+        if (!name || (!trigger && !loraTag)) continue;
+        let id = String(raw.id || `lora-${i + 1}`).trim() || `lora-${i + 1}`;
+        while (seenIds.has(id)) id = `${id}-${i}`;
+        seenIds.add(id);
+        out.push({
+            id,
+            name,
+            trigger,
+            loraTag,
+            position: raw.position === 'suffix' ? 'suffix' : 'prefix',
+            enabled: raw.enabled === true,
+        });
+    }
+    return out;
+}
+
+export function parseImportedLorasText(text) {
+    let data;
+    try { data = JSON.parse(String(text ?? '').trim()); } catch { throw new Error('LoRA 内容不是有效的 JSON'); }
+    const arr = Array.isArray(data) ? data : (Array.isArray(data?.loras) ? data.loras : (data && typeof data === 'object' ? [data] : []));
+    const list = normalizeLoraList(arr);
+    if (!list.length) throw new Error('未识别到有效的 LoRA 触发词条目');
+    return list;
+}
+
 export function normalizePromptPreset(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     const pick = (...keys) => String(keys.map((k) => value[k]).find((v) => typeof v === 'string') ?? '').slice(0, 8000);
     // 也认 st-chatu8 的字段名，方便把它导出的预设直接导进来
-    return { prefix: pick('prefix', 'fixedPrompt'), suffix: pick('suffix', 'fixedPrompt_end'), negative: pick('negative', 'negativePrompt') };
+    const group = String(value.group || '').toLowerCase();
+    return {
+        prefix: pick('prefix', 'fixedPrompt'),
+        suffix: pick('suffix', 'fixedPrompt_end'),
+        negative: pick('negative', 'negativePrompt'),
+        ...(VALID_MODEL_GROUPS.has(group) ? { group } : {}),
+    };
 }
 
 /** 换行当逗号，连续的逗号合成一个，去掉首尾逗号；只动分隔符，标签本身（含权重括号）不碰。 */
 const cleanTags = (text) => String(text ?? '').replace(/\s*\n\s*/g, ', ').replace(/\s*,(?:\s*,)+/g, ',').replace(/^[\s,]+|[\s,]+$/g, '');
 const joinTags = (...parts) => parts.map(cleanTags).filter(Boolean).join(', ');
 
-/** 画师串套到提示词上：前置, 描述, 后置；负面单独给。 */
-export function applyPromptPreset(prompt, preset) {
+/** 画师串 + 已激活 LoRA 触发词套到提示词上：前置, 前置LoRA, 描述, 后置LoRA, 后置；负面单独给。 */
+export function applyPromptPreset(prompt, preset, loras = []) {
     const p = preset || blankPromptPreset();
-    return { prompt: joinTags(p.prefix, prompt, p.suffix), negative: joinTags(p.negative) };
+    const activeLoras = normalizeLoraList(loras).filter((l) => l.enabled);
+    const loraText = (l) => joinTags(l.loraTag, l.trigger);
+    const prefixLoras = activeLoras.filter((l) => l.position !== 'suffix').map(loraText);
+    const suffixLoras = activeLoras.filter((l) => l.position === 'suffix').map(loraText);
+    return { prompt: joinTags(p.prefix, ...prefixLoras, prompt, ...suffixLoras, p.suffix), negative: joinTags(p.negative) };
 }
 
 /** 有内容的画师串里随机挑一个；都空着就用当前的。 */
@@ -242,7 +395,7 @@ export function writePromptPresets(s, provider, library) {
 export function applyImagePromptPreset(prompt, s, { rand = Math.random } = {}) {
     if (!supportsPromptPresets(s?.imageProvider)) return { prompt, negative: '' };
     const lib = readPromptPresets(s);
-    return applyPromptPreset(prompt, pickPromptPreset(lib.items, lib.active, { random: lib.random, rand }));
+    return applyPromptPreset(prompt, pickPromptPreset(lib.items, lib.active, { random: lib.random, rand }), s?.loraTriggers);
 }
 
 /** 工作流库。没存过时把旧的单个工作流搬进「默认」。 */

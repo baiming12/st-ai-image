@@ -10,6 +10,20 @@ const RELAY = new Set(['auto', 'openai', 'chat', 'gemini']);
 export const profileGroup = (provider) => (!provider || RELAY.has(provider) ? 'relay' : provider);
 
 export const SDWEBUI_DEFAULT_PARAMS = '{"steps": 22, "cfg_scale": 4.5, "sampler_name": "Euler a", "width": 832, "height": 1216}';
+export const SDWEBUI_PARAM_PRESETS = {
+    illustrious: {
+        label: 'Illustrious 参数',
+        size: '832x1216',
+        imageParams: SDWEBUI_DEFAULT_PARAMS,
+        modelGroup: 'illustrious',
+    },
+    animaTurbo: {
+        label: 'Anima Turbo 参数',
+        size: '1024x1024',
+        imageParams: '{"steps": 10, "cfg_scale": 1.0, "sampler_name": "Euler", "width": 1024, "height": 1024}',
+        modelGroup: 'anima',
+    },
+};
 
 /** 第一次切到某个接口时用的初始值。 */
 const FIRST_TIME = {

@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_SYSTEM_PROMPT } from '../src/core/default-prompt.js';
-import { SDWEBUI_DEFAULT_PARAMS, switchImageProvider } from '../src/core/image-profiles.js';
+import { SDWEBUI_DEFAULT_PARAMS, SDWEBUI_PARAM_PRESETS, switchImageProvider } from '../src/core/image-profiles.js';
 import {
-    SDWEBUI_BUILTIN_DEFAULT_PRESET, SDWEBUI_BUILTIN_PRESETS, mergeBuiltinSdWebuiPresets, readPromptPresets,
+    SDWEBUI_BUILTIN_DEFAULT_PRESET, SDWEBUI_BUILTIN_PRESETS, applyImagePromptPreset,
+    inferPresetModelGroup, mergeBuiltinSdWebuiPresets, normalizeLoraList,
+    parseImportedLorasText, parseImportedPresetsText, readPromptPresets,
 } from '../src/core/library.js';
 import { applyBuiltinDefaults } from '../src/settings.js';
 import { buildSelfHostedPlan } from '../src/media/selfhosted.js';
@@ -12,15 +14,14 @@ const EXPECTED_NEGATIVE = 'low quality, worst quality, normal quality, text, sig
 const EXPECTED_COMMON_SUFFIX = 'chiaroscuro, dramatic rim light, painterly, delicate brushwork, depth of field';
 const EXPECTED_LIGHT_SUFFIX = 'dramatic rim light, painterly, delicate brushwork, depth of field';
 
-test('SD WebUI 内置 5 套画师串预设名称、前后置正面与负面完全匹配规范', () => {
+test('SD WebUI 内置 5 套 Illustrious + 8 套 Anima 画师串均按模型分组且完全匹配规范', () => {
     const names = Object.keys(SDWEBUI_BUILTIN_PRESETS);
-    assert.deepEqual(names, [
-        '灵动暗夜厚涂',
-        '清冷油画仙气',
-        '软萌通透肉感',
-        '轻快日系漫感',
-        '锐利高对比御姐',
-    ]);
+    const illustriousNames = ['灵动暗夜厚涂', '清冷油画仙气', '软萌通透肉感', '轻快日系漫感', '锐利高对比御姐'];
+    const animaNames = [
+        '[Anima] 暗夜电影厚涂', '[Anima] 清冷油画仙气', '[Anima] 半厚涂华丽光影', '[Anima] 锐利高对比御姐',
+        '[Anima] 软萌通透肉感', '[Anima] 轻快日系漫感', '[Anima] 华丽幻想大场景', '[Anima] 潮流张力赛璐璐',
+    ];
+    assert.deepEqual(names, [...illustriousNames, ...animaNames]);
     assert.equal(SDWEBUI_BUILTIN_DEFAULT_PRESET, '灵动暗夜厚涂');
 
     assert.equal(
@@ -44,7 +45,9 @@ test('SD WebUI 内置 5 套画师串预设名称、前后置正面与负面完�
         String.raw`masterpiece, best quality, very aesthetic, absurdres, (miv4t:0.9), (dino \(dinoartforame\):0.75), (ask \(askzy\):0.5)`,
     );
 
-    for (const name of names) {
+    for (const name of illustriousNames) {
+        assert.equal(SDWEBUI_BUILTIN_PRESETS[name].group, 'illustrious', name);
+        assert.equal(inferPresetModelGroup(name, SDWEBUI_BUILTIN_PRESETS[name]), 'illustrious', name);
         assert.equal(SDWEBUI_BUILTIN_PRESETS[name].negative, EXPECTED_NEGATIVE, name);
         assert.equal(
             SDWEBUI_BUILTIN_PRESETS[name].suffix,
@@ -52,6 +55,54 @@ test('SD WebUI 内置 5 套画师串预设名称、前后置正面与负面完�
             name,
         );
     }
+
+    for (const name of animaNames) {
+        assert.equal(SDWEBUI_BUILTIN_PRESETS[name].group, 'anima', name);
+        assert.equal(inferPresetModelGroup(name, SDWEBUI_BUILTIN_PRESETS[name]), 'anima', name);
+        assert.match(SDWEBUI_BUILTIN_PRESETS[name].prefix, /@[a-z0-9]/i, name);
+    }
+
+    // 快捷参数组
+    assert.deepEqual(JSON.parse(SDWEBUI_PARAM_PRESETS.animaTurbo.imageParams), {
+        steps: 10, cfg_scale: 1.0, sampler_name: 'Euler', width: 1024, height: 1024,
+    });
+    assert.equal(SDWEBUI_PARAM_PRESETS.animaTurbo.modelGroup, 'anima');
+    assert.equal(SDWEBUI_PARAM_PRESETS.illustrious.modelGroup, 'illustrious');
+});
+
+test('剪贴板双向互导画师串（兼容插件对象格式与 Android App 数组格式）及可勾选 LoRA 触发词注入', () => {
+    const fromAndroid = parseImportedPresetsText(JSON.stringify([
+        { id: 'a1', name: '跨端画师', prefix: '@wlop', suffix: 'cinematic', negative: 'flat color', group: 'anima' },
+    ]));
+    assert.equal(fromAndroid.跨端画师.prefix, '@wlop');
+    assert.equal(fromAndroid.跨端画师.group, 'anima');
+
+    const fromPlugin = parseImportedPresetsText(JSON.stringify({
+        旧预设: { prefix: 'artist:x', suffix: '', negative: 'bad' },
+    }));
+    assert.equal(fromPlugin.旧预设.prefix, 'artist:x');
+
+    const loras = parseImportedLorasText(JSON.stringify([
+        { name: '银狐', trigger: 'white fox ears, fluffy tail', loraTag: '', position: 'prefix', enabled: true },
+        { name: '光效', trigger: 'glowing petals', loraTag: '<lora:petals:0.7>', position: 'suffix', enabled: true },
+        { name: '未启用', trigger: 'should_not_appear', loraTag: '', position: 'prefix', enabled: false },
+    ]));
+    assert.equal(normalizeLoraList(loras).length, 3);
+
+    const applied = applyImagePromptPreset('1girl, smile', {
+        imageProvider: 'sdwebui',
+        promptPresetProfiles: {
+            sdwebui: {
+                items: { 测试: { prefix: '@ask', suffix: 'depth of field', negative: 'blurry' } },
+                active: '测试',
+                random: false,
+            },
+        },
+        loraTriggers: loras,
+    });
+    assert.equal(applied.prompt, '@ask, white fox ears, fluffy tail, 1girl, smile, <lora:petals:0.7>, glowing petals, depth of field');
+    assert.equal(applied.negative, 'blurry');
+    assert.doesNotMatch(applied.prompt, /should_not_appear/);
 });
 
 test('SD WebUI 默认额外参数 JSON 合法且在切换接口与请求计划中生效', () => {

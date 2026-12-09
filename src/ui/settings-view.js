@@ -6,14 +6,14 @@ import { fetchModelList } from '../api/images.js';
 import { listed } from '../media/detect.js';
 import { LIMITS } from '../core/constants.js';
 import { errMsg, notify } from '../core/notify.js';
-import { switchImageProvider } from '../core/image-profiles.js';
+import { SDWEBUI_PARAM_PRESETS, switchImageProvider } from '../core/image-profiles.js';
 import { NEEDS_PROXY, UNAVAILABLE_NOTE, isTauriTavern } from '../media/availability.js';
 import { isValidApiBaseUrl } from '../core/text.js';
 import {
     getPresets, getSettings, removePreset, saveSettings, updateSetting, upsertPreset,
 } from '../settings.js';
 import { debounce, el, qs, replaceContent, setBusy } from './dom.js';
-import { flushPromptPresetEdits, refreshPromptPresets } from './prompt-presets-view.js';
+import { flushPromptPresetEdits, refreshPromptPresets, setPromptPresetModelFilter } from './prompt-presets-view.js';
 import { refreshPromptSection } from './prompt-section.js';
 
 /** 表单字段 → 设置键。text/textarea 走防抖 input，其余走 change。 */
@@ -207,6 +207,28 @@ export async function bindSettingsForm(onChange) {
     fillForm(settings);
     renderPresetOptions();
     renderModelOptions([]);
+
+    const sdQuick = qs('#st_gpt_sd_quick_params');
+    if (sdQuick && !sdQuick.firstChild) {
+        sdQuick.append(
+            el('span', { class: 'st_ai_speech_hint', text: '快捷参数：' }),
+            ...Object.values(SDWEBUI_PARAM_PRESETS).map((preset) => el('button', {
+                type: 'button',
+                class: 'st_ai_btn st_ai_library_btn',
+                text: preset.label,
+                title: `切换为 ${preset.label}（${preset.size}）并筛选对应模型画师串`,
+                onclick: async () => {
+                    await flushPending();
+                    const cur = await getSettings();
+                    await saveSettings({ ...cur, imageParams: preset.imageParams, size: preset.size });
+                    fillForm(await getSettings());
+                    await setPromptPresetModelFilter(preset.modelGroup, { selectFirst: true });
+                    onChange?.('imageParams');
+                    notify.success(`已切换为「${preset.label}」并筛选对应画师串`);
+                },
+            })),
+        );
+    }
 
     // 一键填写：先把当前这组存成 API 预设（有地址和 Key 才存），再填上这家的地址、模型、参数，Key 清空等你填
     const quick = qs('#st_gpt_image_quick');

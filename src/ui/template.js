@@ -158,6 +158,7 @@ export const PANEL_HTML = `
                 </div>
                 <div class="st_ai_field" data-hide-for="auto">
                     <label for="st_gpt_image_params">额外参数（JSON 对象）</label>
+                    <div class="st_ai_inline_row st_ai_sd_quick_row" id="st_gpt_sd_quick_params" data-show-for="sdwebui"></div>
                     <textarea id="st_gpt_image_params" class="st_ai_textarea st_ai_code" rows="2" maxlength="4096" placeholder='{"seed":42}'></textarea>
                     <details class="st_ai_help"><summary>说明</summary><p class="st_ai_speech_hint" id="st_gpt_image_params_hint"></p></details>
                 </div>

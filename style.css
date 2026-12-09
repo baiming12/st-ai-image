@@ -2513,3 +2513,114 @@ body.no-blur .st_ai_lightbox_caption { background: rgba(255, 255, 255, .95); }
 }
 .st_ai_img_frame.st_ai_regen_host .st_gpt_inline_actions,
 .st_ai_img_frame.st_ai_regen_host .st_ai_img_caption { visibility: hidden; }
+
+
+/* ---------- 模型分组标签、剪贴板面板、快捷参数与 LoRA 触发词 ---------- */
+.st_ai_model_tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.st_ai_model_tab {
+    border: 1px solid var(--st-ai-border, rgba(255, 255, 255, 0.16));
+    background: transparent;
+    color: inherit;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    opacity: 0.78;
+}
+
+.st_ai_model_tab.is_active {
+    opacity: 1;
+    border-color: var(--st-ai-accent, #8b5cf6);
+    background: rgba(139, 92, 246, 0.18);
+    font-weight: 600;
+}
+
+.st_ai_group_row,
+.st_ai_sd_quick_row {
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 6px 0;
+}
+
+.st_ai_select_sm {
+    width: auto;
+    min-width: 120px;
+    padding: 4px 8px;
+    font-size: 12px;
+}
+
+.st_ai_clip_panel {
+    margin: 6px 0;
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px dashed var(--st-ai-border, rgba(255, 255, 255, 0.2));
+}
+
+.st_ai_lora_block {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--st-ai-border, rgba(255, 255, 255, 0.12));
+}
+
+.st_ai_lora_title {
+    font-size: 12.5px;
+    margin-bottom: 6px;
+}
+
+.st_ai_lora_chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 8px;
+}
+
+.st_ai_lora_chip {
+    border: 1px solid var(--st-ai-border, rgba(255, 255, 255, 0.18));
+    background: rgba(255, 255, 255, 0.04);
+    color: inherit;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.st_ai_lora_chip.is_active {
+    border-color: var(--st-ai-accent, #8b5cf6);
+    background: rgba(139, 92, 246, 0.22);
+    font-weight: 600;
+}
+
+.st_ai_lora_form {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.st_ai_lora_list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.st_ai_lora_row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.st_ai_lora_info {
+    min-width: 0;
+    flex: 1;
+}
