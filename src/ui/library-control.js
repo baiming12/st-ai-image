@@ -22,7 +22,7 @@ export function createLibraryControl(o) {
     const id = (name) => `${o.id}_${name}`;
     const select = el('select', { id: id('select'), class: 'st_ai_input st_ai_flex_fill', 'aria-label': `选择${o.noun}` });
     const status = el('p', { class: 'st_ai_speech_hint st_ai_library_status', role: 'status', 'aria-live': 'polite' });
-    const nameInput = el('input', { type: 'text', id: id('name'), class: 'st_ai_input st_ai_flex_fill', maxlength: 40, placeholder: `${o.noun}名字` });
+    const nameInput = el('input', { type: 'text', id: id('name'), class: 'st_ai_input st_ai_flex_fill', placeholder: `${o.noun}名字` });
     const nameRow = el('div', { class: 'st_ai_inline_row st_ai_library_name', hidden: true });
     const file = el('input', { type: 'file', accept: '.json,application/json', hidden: true, id: id('file') });
     let mode = null;

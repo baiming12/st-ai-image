@@ -293,7 +293,7 @@ export function mountPromptPresets(root) {
     const loraChips = el('div', { class: 'st_ai_lora_chips', id: 'st_ai_lora_chips' });
     const loraListEl = el('div', { class: 'st_ai_lora_list' });
     const loraStatus = el('p', { class: 'st_ai_speech_hint' });
-    const loraNameInput = el('input', { type: 'text', class: 'st_ai_input', maxlength: 40, placeholder: 'LoRA 名称（如：银狐角色 / 丝袜质感）' });
+    const loraNameInput = el('input', { type: 'text', class: 'st_ai_input', placeholder: 'LoRA 名称（如：银狐角色 / 丝袜质感）' });
     const loraTriggerInput = el('input', { type: 'text', class: 'st_ai_input', placeholder: '触发词（勾选后自动插入，如：white fox ears, fluffy tail）' });
     const loraTagInput = el('input', { type: 'text', class: 'st_ai_input st_ai_code', placeholder: '可选 <lora:文件名:0.8>（Nightmare Mobile 留空即可）' });
     const loraPosSelect = el('select', { class: 'st_ai_input st_ai_select_sm' }, [
@@ -380,65 +380,76 @@ export function mountPromptPresets(root) {
         ])));
     }
 
+    const loraFormPanel = el('div', { class: 'st_ai_lora_form', hidden: true }, [
+        loraNameInput,
+        loraTriggerInput,
+        loraTagInput,
+        el('div', { class: 'st_ai_inline_row' }, [
+            loraPosSelect,
+            el('button', {
+                type: 'button', class: 'st_ai_btn st_ai_library_btn', text: '+ 添加 LoRA',
+                onclick: async () => {
+                    const name = cleanName(loraNameInput.value);
+                    const trigger = loraTriggerInput.value.trim();
+                    const loraTag = loraTagInput.value.trim();
+                    if (!name || (!trigger && !loraTag)) {
+                        loraStatus.textContent = '请填写 LoRA 名称和触发词（或 <lora> 标签）';
+                        return;
+                    }
+                    const cur = normalizeLoraList((await getSettings()).loraTriggers);
+                    cur.push({
+                        id: `lora-${Date.now()}`,
+                        name,
+                        trigger,
+                        loraTag,
+                        position: loraPosSelect.value === 'suffix' ? 'suffix' : 'prefix',
+                        enabled: true,
+                    });
+                    await saveLoras(cur);
+                    loraNameInput.value = '';
+                    loraTriggerInput.value = '';
+                    loraTagInput.value = '';
+                    loraStatus.textContent = `已添加并激活「${name}」`;
+                },
+            }),
+        ]),
+        el('div', { class: 'st_ai_inline_row st_ai_library_actions' }, [
+            el('button', {
+                type: 'button', class: 'st_ai_btn st_ai_library_btn', text: '复制 LoRA 列表',
+                onclick: async () => {
+                    const list = normalizeLoraList((await getSettings()).loraTriggers);
+                    const ok = await copyToClipboard(JSON.stringify(list, null, 2));
+                    loraStatus.textContent = ok ? `已复制 ${list.length} 条 LoRA 到剪贴板` : '复制失败';
+                },
+            }),
+            el('button', {
+                type: 'button', class: 'st_ai_btn st_ai_library_btn', text: '剪贴板导入 LoRA',
+                onclick: () => { loraClipBox.hidden = !loraClipBox.hidden; },
+            }),
+        ]),
+        loraClipBox,
+        loraStatus,
+        loraListEl,
+    ]);
+    const loraToggleBtn = el('button', {
+        type: 'button',
+        class: 'st_ai_btn st_ai_library_btn',
+        text: '管理 LoRA 触发词 / 剪贴板同步 ▾',
+        onclick: () => {
+            loraFormPanel.hidden = !loraFormPanel.hidden;
+            loraToggleBtn.textContent = loraFormPanel.hidden
+                ? '管理 LoRA 触发词 / 剪贴板同步 ▾'
+                : '收起 LoRA 管理 ▴';
+        },
+    });
+
     const loraBlock = el('div', { class: 'st_ai_lora_block' }, [
         el('div', { class: 'st_ai_inline_row' }, [
             el('strong', { class: 'st_ai_lora_title', text: '激活 LoRA 触发词（可多选，勾选自动插入）' }),
         ]),
         loraChips,
-        el('details', { class: 'st_ai_help st_ai_lora_details' }, [
-            el('summary', { text: '管理 LoRA 触发词 / 剪贴板同步' }),
-            el('div', { class: 'st_ai_lora_form' }, [
-                loraNameInput,
-                loraTriggerInput,
-                loraTagInput,
-                el('div', { class: 'st_ai_inline_row' }, [
-                    loraPosSelect,
-                    el('button', {
-                        type: 'button', class: 'st_ai_btn st_ai_library_btn', text: '+ 添加 LoRA',
-                        onclick: async () => {
-                            const name = cleanName(loraNameInput.value);
-                            const trigger = loraTriggerInput.value.trim();
-                            const loraTag = loraTagInput.value.trim();
-                            if (!name || (!trigger && !loraTag)) {
-                                loraStatus.textContent = '请填写 LoRA 名称和触发词（或 <lora> 标签）';
-                                return;
-                            }
-                            const cur = normalizeLoraList((await getSettings()).loraTriggers);
-                            cur.push({
-                                id: `lora-${Date.now()}`,
-                                name,
-                                trigger,
-                                loraTag,
-                                position: loraPosSelect.value === 'suffix' ? 'suffix' : 'prefix',
-                                enabled: true,
-                            });
-                            await saveLoras(cur);
-                            loraNameInput.value = '';
-                            loraTriggerInput.value = '';
-                            loraTagInput.value = '';
-                            loraStatus.textContent = `已添加并激活「${name}」`;
-                        },
-                    }),
-                ]),
-                el('div', { class: 'st_ai_inline_row st_ai_library_actions' }, [
-                    el('button', {
-                        type: 'button', class: 'st_ai_btn st_ai_library_btn', text: '复制 LoRA 列表',
-                        onclick: async () => {
-                            const list = normalizeLoraList((await getSettings()).loraTriggers);
-                            const ok = await copyToClipboard(JSON.stringify(list, null, 2));
-                            loraStatus.textContent = ok ? `已复制 ${list.length} 条 LoRA 到剪贴板` : '复制失败';
-                        },
-                    }),
-                    el('button', {
-                        type: 'button', class: 'st_ai_btn st_ai_library_btn', text: '剪贴板导入 LoRA',
-                        onclick: () => { loraClipBox.hidden = !loraClipBox.hidden; },
-                    }),
-                ]),
-                loraClipBox,
-                loraStatus,
-                loraListEl,
-            ]),
-        ]),
+        el('div', { class: 'st_ai_inline_row' }, [loraToggleBtn]),
+        loraFormPanel,
     ]);
 
     root.replaceChildren(el('div', { class: 'st_ai_prompt_presets' }, [
